@@ -191,7 +191,19 @@ export async function confirmSessionGone({
       return 'confirmed';
     }
     if (response.status === 200) {
-      return 'alive';
+      if (typeof response.json !== 'function') {
+        return 'unknown';
+      }
+      const payload = await response.json();
+      if (payload && typeof payload === 'object') {
+        if (payload.ok === false || payload.user === null) {
+          return 'confirmed';
+        }
+        if (payload.ok === true) {
+          return 'alive';
+        }
+      }
+      return 'unknown';
     }
     return 'unknown';
   } catch {

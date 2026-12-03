@@ -657,7 +657,7 @@ test('resolveLocalForUser clears unsynced edit owned by another user', () => {
   );
 });
 
-test('confirmSessionGone returns confirmed on 401, alive on 200, unknown on 5xx/throw/timeout, and sends credentials include to /api/auth/me', async () => {
+test('confirmSessionGone returns confirmed on 401 or 200 ok:false, alive on 200 ok:true, unknown on 5xx/malformed/throw/timeout, and sends credentials include to /api/auth/me', async () => {
   const calls = [];
   const res401 = await confirmSessionGone({
     fetchImpl: async (url, init) => {
@@ -672,9 +672,28 @@ test('confirmSessionGone returns confirmed on 401, alive on 200, unknown on 5xx/
 
   assert.equal(
     await confirmSessionGone({
-      fetchImpl: async () => jsonResponse(200, { id: 'u1' }),
+      fetchImpl: async () => jsonResponse(200, { ok: true, user: { id: 'u1' } }),
     }),
     'alive',
+  );
+
+  assert.equal(
+    await confirmSessionGone({
+      fetchImpl: async () => jsonResponse(200, { ok: false, user: null }),
+    }),
+    'confirmed',
+  );
+
+  assert.equal(
+    await confirmSessionGone({
+      fetchImpl: async () => ({
+        status: 200,
+        json: async () => {
+          throw new SyntaxError('invalid json');
+        },
+      }),
+    }),
+    'unknown',
   );
 
   assert.equal(
