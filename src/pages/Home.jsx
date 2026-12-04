@@ -7,7 +7,9 @@ import {
   Sparkles,
   Utensils,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Baby,
+  ArrowRight
 } from 'lucide-react';
 import Timeline from '../components/Timeline';
 import StageContent from '../components/StageContent';
@@ -222,6 +224,29 @@ function Home() {
           </>
         )}
       </main>
+
+      {/* Next-chapter Handoff CTA -> baby-journey.yundev.space */}
+      <section className="baby-handoff-banner" aria-label="Chuyển sang hành trình nuôi dạy bé">
+        <div className="baby-handoff-copy">
+          <span className="baby-handoff-eyebrow">
+            <Baby size={16} aria-hidden="true" />
+            <span>Chương tiếp theo sau ngày dự sinh</span>
+          </span>
+          <h2 className="baby-handoff-title">
+            Bé sắp hoặc đã chào đời? Tiếp tục Hành Trình Lớn Khôn
+          </h2>
+          <p className="baby-handoff-desc">
+            Đồng bộ ngày dự sinh từ hành trình IVF để theo dõi tiêm chủng Việt Nam, biểu đồ tăng trưởng WHO, mốc phát triển và ăn dặm 0–12 tháng.
+          </p>
+        </div>
+        <a
+          href="https://baby-journey.yundev.space"
+          className="cta-button baby-handoff-cta"
+        >
+          <span>Mở Hành Trình Lớn Khôn</span>
+          <ArrowRight size={18} aria-hidden="true" />
+        </a>
+      </section>
 
       {/* Editorial Credits & Plain-Text Disclaimer Block (02-typography.md) */}
       <footer className="editorial-footer" aria-label="Thông tin biên tập và miễn trừ y khoa">
