@@ -24,6 +24,15 @@ import {
   setSyncLaterUser,
 } from '../lib/dueDateSync';
 import { createSaveQueue } from '../lib/dueDateSaveQueue';
+import {
+  AUDIO_SPEED_OPTIONS,
+  buildStoryAudioUrl,
+  DEFAULT_AUDIO_BASE_URL,
+  loadAudioManifest,
+  loadPlaybackSpeed,
+  resolveAudioBaseUrl,
+  savePlaybackSpeed,
+} from '../lib/thaiGiaoAudio';
 import './ThaiGiaoPage.css';
 
 const STORAGE_KEYS = {
@@ -299,6 +308,19 @@ function ThaiGiaoPage() {
   const [libraryWeekOverride, setLibraryWeekOverride] = useState(null);
   const [speechSupported] = useState(() => detectSpeechSupport());
   const [speakingStoryId, setSpeakingStoryId] = useState(null);
+  const audioBaseUrl = useMemo(
+    () =>
+      resolveAudioBaseUrl(
+        import.meta.env?.VITE_AUDIO_BASE_URL || DEFAULT_AUDIO_BASE_URL,
+      ),
+    [],
+  );
+  const [audioManifestMap, setAudioManifestMap] = useState(() => new Map());
+  const [manifestStatus, setManifestStatus] = useState(() =>
+    audioBaseUrl ? 'loading' : 'error',
+  );
+  const [playbackSpeed, setPlaybackSpeed] = useState(() => loadPlaybackSpeed());
+  const [audioStopToken, setAudioStopToken] = useState(0);
   const [auth, setAuth] = useState(() => getHeaderAuth());
   const [syncStatus, setSyncStatus] = useState('idle');
   const [syncPrompt, setSyncPrompt] = useState(null);
@@ -423,7 +445,7 @@ function ThaiGiaoPage() {
     }
   }, []);
 
-  const stopNarration = useCallback(() => {
+  const stopSpeech = useCallback(() => {
     clearSpeechTimer();
     speechSessionRef.current += 1;
     setSpeakingStoryId(null);
@@ -435,6 +457,65 @@ function ThaiGiaoPage() {
       }
     }
   }, [clearSpeechTimer]);
+
+  const stopNarration = useCallback(() => {
+    stopSpeech();
+    if (mountedRef.current) {
+      setAudioStopToken((prev) => prev + 1);
+    }
+  }, [stopSpeech]);
+
+  const handleChangePlaybackSpeed = useCallback((rate) => {
+    if (!AUDIO_SPEED_OPTIONS.includes(rate)) return;
+    setPlaybackSpeed(rate);
+    savePlaybackSpeed(rate);
+  }, []);
+
+  const selectedAudioEntry = useMemo(
+    () => (selectedStory ? audioManifestMap.get(selectedStory.id) ?? null : null),
+    [selectedStory, audioManifestMap],
+  );
+
+  const selectedAudioUrl = useMemo(
+    () =>
+      selectedAudioEntry && audioBaseUrl
+        ? buildStoryAudioUrl(audioBaseUrl, selectedAudioEntry)
+        : '',
+    [audioBaseUrl, selectedAudioEntry],
+  );
+
+  const aiAudioStoryIds = useMemo(
+    () => new Set(audioManifestMap.keys()),
+    [audioManifestMap],
+  );
+
+  useEffect(() => {
+    if (!audioBaseUrl) {
+      setAudioManifestMap(new Map());
+      setManifestStatus('error');
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    setManifestStatus('loading');
+
+    loadAudioManifest(audioBaseUrl, { signal: controller.signal }).then(
+      (result) => {
+        if (controller.signal.aborted || !mountedRef.current) return;
+        if (result.ok) {
+          setAudioManifestMap(result.entries);
+          setManifestStatus('ready');
+        } else {
+          setAudioManifestMap(new Map());
+          setManifestStatus('error');
+        }
+      },
+    );
+
+    return () => {
+      controller.abort();
+    };
+  }, [audioBaseUrl]);
 
   const stopNarrationRef = useRef(stopNarration);
   stopNarrationRef.current = stopNarration;
@@ -1315,9 +1396,16 @@ function ThaiGiaoPage() {
             onToggleDarkMode={handleToggleDarkMode}
             isLargeText={readingPrefs.largeText}
             onToggleLargeText={handleToggleLargeText}
+            audioEntry={selectedAudioEntry}
+            audioUrl={selectedAudioUrl}
+            manifestStatus={manifestStatus}
+            playbackSpeed={playbackSpeed}
+            onChangePlaybackSpeed={handleChangePlaybackSpeed}
             speechSupported={speechSupported}
             isSpeaking={isSpeaking}
             onToggleSpeech={handleToggleSpeech}
+            onStopSpeech={stopSpeech}
+            audioStopToken={audioStopToken}
             prevStory={prevStory}
             nextStory={nextStory}
             onSelectStory={handleSelectStory}
@@ -1333,6 +1421,7 @@ function ThaiGiaoPage() {
             onSelectLibraryWeek={(weekNum) => setLibraryWeekOverride(weekNum)}
             selectedStoryId={selectedStory?.id ?? null}
             readStoryIds={readStoryIds}
+            aiAudioStoryIds={aiAudioStoryIds}
             onSelectStory={handleSelectStory}
             onToggleRead={handleToggleRead}
             dayLabels={DAY_LABELS}

@@ -1,5 +1,7 @@
 import React from 'react';
-import { ArrowRight, BookOpen, Check } from 'lucide-react';
+import { ArrowRight, BookOpen, Check, Volume2 } from 'lucide-react';
+
+const EMPTY_SET = new Set();
 
 function ThaiGiaoLibrary({
   weeks,
@@ -7,6 +9,7 @@ function ThaiGiaoLibrary({
   onSelectLibraryWeek,
   selectedStoryId,
   readStoryIds,
+  aiAudioStoryIds = EMPTY_SET,
   onSelectStory,
   onToggleRead,
   dayLabels,
@@ -147,6 +150,7 @@ function ThaiGiaoLibrary({
                 {sortedStories.map((story) => {
                   const isActive = story.id === selectedStoryId;
                   const isRead = readStoryIds.has(story.id);
+                  const hasAiAudio = aiAudioStoryIds.has(story.id);
                   const weekdayName = dayLabels[story.day] || '';
 
                   return (
@@ -165,9 +169,20 @@ function ThaiGiaoLibrary({
                             Ngày {story.day}
                             {weekdayName ? ` · ${weekdayName}` : ''}
                           </span>
-                          <span className="tg-library-minutes">
-                            <BookOpen size={14} aria-hidden="true" />
-                            <span>~{story.minutes} phút đọc</span>
+                          <span className="tg-library-card-meta-group">
+                            {hasAiAudio ? (
+                              <span
+                                className="tg-library-audio-badge"
+                                aria-label="Có giọng đọc AI"
+                              >
+                                <Volume2 size={13} aria-hidden="true" />
+                                <span>Giọng AI</span>
+                              </span>
+                            ) : null}
+                            <span className="tg-library-minutes">
+                              <BookOpen size={14} aria-hidden="true" />
+                              <span>~{story.minutes} phút đọc</span>
+                            </span>
                           </span>
                         </div>
 

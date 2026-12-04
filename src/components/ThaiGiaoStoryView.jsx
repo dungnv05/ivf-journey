@@ -6,11 +6,10 @@ import {
   ChevronLeft,
   ChevronRight,
   Moon,
-  Square,
   Sun,
   Type,
-  Volume2,
 } from 'lucide-react';
+import ThaiGiaoAudioPlayer from './ThaiGiaoAudioPlayer';
 
 const TIP_PREFIX_RE = /^Lời dặn cho bố mẹ\s*:\s*/i;
 
@@ -63,9 +62,16 @@ function ThaiGiaoStoryView({
   onToggleDarkMode,
   isLargeText,
   onToggleLargeText,
+  audioEntry,
+  audioUrl,
+  manifestStatus,
+  playbackSpeed,
+  onChangePlaybackSpeed,
   speechSupported,
   isSpeaking,
   onToggleSpeech,
+  onStopSpeech,
+  audioStopToken,
   prevStory,
   nextStory,
   onSelectStory,
@@ -141,27 +147,6 @@ function ThaiGiaoStoryView({
             <Type size={18} aria-hidden="true" />
             <span>{isLargeText ? 'Chữ vừa' : 'Chữ lớn'}</span>
           </button>
-
-          {speechSupported ? (
-            <button
-              type="button"
-              className={`tg-control-btn ${isSpeaking ? 'tg-control-btn-speaking' : ''}`}
-              aria-pressed={isSpeaking}
-              onClick={onToggleSpeech}
-            >
-              {isSpeaking ? (
-                <>
-                  <Square size={16} aria-hidden="true" />
-                  <span>Dừng đọc</span>
-                </>
-              ) : (
-                <>
-                  <Volume2 size={18} aria-hidden="true" />
-                  <span>Nghe đọc</span>
-                </>
-              )}
-            </button>
-          ) : null}
         </div>
 
         <button
@@ -174,6 +159,21 @@ function ThaiGiaoStoryView({
           <span>{isRead ? 'Đã đọc xong' : 'Đánh dấu đã đọc'}</span>
         </button>
       </div>
+
+      <ThaiGiaoAudioPlayer
+        storyId={story.id}
+        storyTitle={story.title}
+        audioEntry={audioEntry}
+        audioUrl={audioUrl}
+        manifestStatus={manifestStatus}
+        playbackSpeed={playbackSpeed}
+        onChangePlaybackSpeed={onChangePlaybackSpeed}
+        speechSupported={speechSupported}
+        isSpeaking={isSpeaking}
+        onToggleSpeech={onToggleSpeech}
+        onStopSpeech={onStopSpeech}
+        audioStopToken={audioStopToken}
+      />
 
       <header className="tg-story-header">
         <div className="tg-story-meta">
@@ -189,12 +189,6 @@ function ThaiGiaoStoryView({
             <span className="tg-story-read-pill">
               <Check size={14} aria-hidden="true" />
               <span>Đã đọc</span>
-            </span>
-          ) : null}
-          {isSpeaking ? (
-            <span className="tg-story-playing-pill" role="status" aria-live="polite">
-              <Volume2 size={14} aria-hidden="true" />
-              <span>Đang đọc truyện...</span>
             </span>
           ) : null}
         </div>
