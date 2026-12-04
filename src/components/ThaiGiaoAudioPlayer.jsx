@@ -41,7 +41,7 @@ function ThaiGiaoAudioPlayer({
 }) {
   const audioRef = useRef(null);
   const pendingAutoFallbackRef = useRef(false);
-  const audioFailedRef = useRef(false);
+  const failedAudioKeyRef = useRef(null);
   const isSpeakingRef = useRef(isSpeaking);
   isSpeakingRef.current = isSpeaking;
   const speechSupportedRef = useRef(speechSupported);
@@ -51,12 +51,19 @@ function ThaiGiaoAudioPlayer({
   const onStopSpeechRef = useRef(onStopSpeech);
   onStopSpeechRef.current = onStopSpeech;
 
-  const [audioFailed, setAudioFailed] = useState(false);
+  const currentAudioKey = storyId && audioUrl ? `${storyId}:${audioUrl}` : null;
+  const currentAudioKeyRef = useRef(currentAudioKey);
+  currentAudioKeyRef.current = currentAudioKey;
+
+  const [failedAudioKey, setFailedAudioKey] = useState(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isBuffering, setIsBuffering] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(() => audioEntry?.duration_s ?? 0);
 
+  const audioFailed = Boolean(
+    currentAudioKey && failedAudioKey === currentAudioKey,
+  );
   const canUseAiAudio = Boolean(audioEntry && audioUrl && !audioFailed);
 
   const resetAudioElement = useCallback(() => {
@@ -80,23 +87,29 @@ function ThaiGiaoAudioPlayer({
   }, []);
 
   useEffect(() => {
-    const el = audioRef.current;
-    audioFailedRef.current = false;
-    setAudioFailed(false);
+    failedAudioKeyRef.current = null;
+    setFailedAudioKey(null);
     setDuration(audioEntry?.duration_s ?? 0);
     resetAudioElement();
+  }, [storyId, audioUrl, audioEntry?.duration_s, resetAudioElement]);
 
+  useEffect(() => {
+    if (!canUseAiAudio) return undefined;
+    if (typeof onStopSpeechRef.current === 'function') {
+      onStopSpeechRef.current();
+    }
+    const el = audioRef.current;
     return () => {
       pendingAutoFallbackRef.current = false;
       if (el) {
         try {
           el.pause();
         } catch {
-          // Ignore pause errors on unmount
+          // Ignore pause errors on unmount or audio switch
         }
       }
     };
-  }, [storyId, audioUrl, audioEntry?.duration_s, resetAudioElement]);
+  }, [canUseAiAudio, storyId, audioUrl]);
 
   useEffect(() => {
     if (!audioStopToken) return;
@@ -125,9 +138,10 @@ function ThaiGiaoAudioPlayer({
 
     setIsPlaying(false);
     setIsBuffering(false);
-    if (!audioFailedRef.current) {
-      audioFailedRef.current = true;
-      setAudioFailed(true);
+    const activeKey = currentAudioKeyRef.current;
+    if (activeKey && failedAudioKeyRef.current !== activeKey) {
+      failedAudioKeyRef.current = activeKey;
+      setFailedAudioKey(activeKey);
     }
 
     if (
@@ -267,7 +281,7 @@ function ThaiGiaoAudioPlayer({
             }
           }}
           onWaiting={() => {
-            if (!audioFailedRef.current) {
+            if (!currentAudioKey || failedAudioKeyRef.current !== currentAudioKey) {
               setIsBuffering(true);
             }
           }}
