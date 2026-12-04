@@ -25,4 +25,5 @@ validator-out.json
 *.sw?
 
 .vercel
+.cloudflare
 .env*
