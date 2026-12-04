@@ -281,3 +281,66 @@ Run from the repository root using `.venv312\Scripts\python.exe`:
 ```
 
 If interrupted (`Ctrl-C`) or stopped partway through, re-run the same command to resume from the last flushed manifest entry.
+
+---
+
+## Converting Opus Packs to MP3 & Syncing to Cloudflare R2
+
+The web player on `/thai-giao` streams **64 kbps mono 48 kHz MP3** files and `manifest.json` from `https://audio.yundev.space/thai-giao/`.
+
+### 1. Convert Existing `.opus` Audio to MP3 (`convert_opus_to_mp3.py`)
+
+If you already rendered `.opus` files (for example `w16-d1`..`w19-d4`), convert them locally without re-running TTS inference:
+
+```powershell
+# Preview planned conversions without touching files
+.venv312\Scripts\python.exe tools\vieneu-server\convert_opus_to_mp3.py --dry-run
+
+# Convert .opus -> .mp3 (64k mono 48 kHz, verified via ffprobe) and update manifest.json
+.venv312\Scripts\python.exe tools\vieneu-server\convert_opus_to_mp3.py --bitrate 64k
+```
+
+- Source `.opus` files are preserved by default (pass `--delete-opus` only if you want to remove `.opus` after verified MP3 creation and manifest update).
+- `manifest.json` retains `id`, `words`, `voice`, `model`, `precision`, and `text_hash`, and updates `file`, `bytes`, `duration_s`, `format: "mp3"`, and `bitrate: "64k"` so `render_pack.py` skips already-converted stories.
+
+### 2. Resume Remaining Stories Directly in MP3
+
+After converting existing stories, resume rendering any remaining stories directly to 64k MP3:
+
+```powershell
+.venv312\Scripts\python.exe tools\vieneu-server\render_pack.py --voice "Mỹ Duyên" --format mp3 --bitrate 64k --report
+```
+
+### 3. Preview & Upload to Cloudflare R2 (`sync_r2.py`)
+
+`sync_r2.py` reads credentials from `~/.config/ivf-r2.env` (`R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_BASE`) only when performing a live upload. Never pass secrets via CLI flags.
+
+```powershell
+# Local dry-run preview (does not require boto3 or ~/.config/ivf-r2.env)
+.venv312\Scripts\python.exe tools\vieneu-server\sync_r2.py --dry-run
+
+# Live upload (uploads missing/changed .mp3 first, then manifest.json last)
+.venv312\Scripts\python.exe tools\vieneu-server\sync_r2.py --confirm-upload
+```
+
+Cache headers applied on R2:
+- `thai-giao/<id>.mp3`: `Content-Type: audio/mpeg`, `Cache-Control: public, max-age=31536000, immutable`
+- `thai-giao/manifest.json`: `Content-Type: application/json; charset=utf-8`, `Cache-Control: public, max-age=60`
+
+### 4. Cloudflare R2 Custom Domain & CORS Policy
+
+Attach custom domain **`audio.yundev.space`** to the R2 bucket and configure the bucket CORS policy to allow Range requests from production and local Vite dev:
+
+```json
+[
+  {
+    "AllowedOrigins": [
+      "https://ivf-journey.yundev.space",
+      "http://localhost:5173"
+    ],
+    "AllowedMethods": ["GET", "HEAD"],
+    "AllowedHeaders": ["Range"],
+    "ExposeHeaders": ["Content-Length", "Content-Range", "Accept-Ranges"]
+  }
+]
+```

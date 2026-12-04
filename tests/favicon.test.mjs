@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const EXPECTED_CSP =
-  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.googleusercontent.com https://*.supabase.co; font-src 'self' data:; connect-src 'self' https://www.yundev.space; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests";
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.googleusercontent.com https://*.supabase.co; font-src 'self' data:; connect-src 'self' https://www.yundev.space https://audio.yundev.space; media-src 'self' https://audio.yundev.space; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests";
 
 test('index.html has clean same-origin favicon links and theme-color metas in <head>', () => {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
