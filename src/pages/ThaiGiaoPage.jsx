@@ -33,21 +33,33 @@ import {
   resolveAudioBaseUrl,
   savePlaybackSpeed,
 } from '../lib/thaiGiaoAudio';
+import {
+  DUE_DATE_STORAGE_KEY,
+  DUE_OWNER_STORAGE_KEY,
+  DUE_UNCONFIRMED_STORAGE_KEY,
+  clamp,
+  computePregnancyFromDueDate,
+  loadDueDate,
+  loadDueOwner,
+  loadDueUnconfirmed,
+  parseIsoDate,
+  saveDueDate,
+  saveDueOwner,
+  saveDueUnconfirmed,
+} from '../utils/pregnancy';
 import './ThaiGiaoPage.css';
 
 const STORAGE_KEYS = {
-  DUE_DATE: 'ivf_thaigiao_due_date',
-  DUE_OWNER: 'ivf_thaigiao_due_owner_v1',
-  DUE_UNCONFIRMED: 'ivf_thaigiao_due_unconfirmed_v1',
+  DUE_DATE: DUE_DATE_STORAGE_KEY,
+  DUE_OWNER: DUE_OWNER_STORAGE_KEY,
+  DUE_UNCONFIRMED: DUE_UNCONFIRMED_STORAGE_KEY,
   READ_STORIES: 'ivf_thaigiao_read_stories',
   READING_PREFS: 'ivf_thaigiao_reading_prefs',
 };
 
-const MS_PER_DAY = 86400000;
 const SYNC_FAILED_NOTE =
   'Chưa lưu được lên tài khoản, ngày trên máy vẫn được giữ.';
 const SESSION_EXPIRED_NOTE = 'Phiên đã hết hạn — đăng nhập lại để lưu';
-const FULL_TERM_DAYS = 280;
 const STORY_ID_PATTERN = /^w\d+-d[1-7]$/;
 
 const DAY_LABELS = {
@@ -67,12 +79,6 @@ const WORDS_PER_MINUTE = 105;
 const SPEECH_WATCHDOG_GRACE_MS = 20000;
 const SPEECH_WATCHDOG_MIN_MS = 30000;
 const SPEECH_WATCHDOG_MAX_MS = 180000;
-
-function clamp(value, min, max) {
-  if (value < min) return min;
-  if (value > max) return max;
-  return value;
-}
 
 function estimateSpeechTimeoutMs(text) {
   const words =
@@ -94,127 +100,6 @@ function parseStrictInt(raw) {
   if (!/^-?\d+$/.test(trimmed)) return null;
   const num = Number(trimmed);
   return Number.isSafeInteger(num) ? num : null;
-}
-
-function parseIsoDate(raw) {
-  if (typeof raw !== 'string') return null;
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw.trim());
-  if (!match) return null;
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
-  const candidate = new Date(year, month - 1, day);
-  if (
-    candidate.getFullYear() !== year ||
-    candidate.getMonth() !== month - 1 ||
-    candidate.getDate() !== day
-  ) {
-    return null;
-  }
-  return { year, month, day };
-}
-
-function getMondayToSundayDay(dateObj) {
-  const jsDay = dateObj.getDay();
-  return jsDay === 0 ? 7 : jsDay;
-}
-
-function computePregnancyFromDueDate(dueDateStr, minWeek, maxWeek, now = new Date()) {
-  const parsed = parseIsoDate(dueDateStr);
-  if (!parsed) {
-    const defaultWeek = clamp(16, minWeek, maxWeek);
-    return {
-      hasDueDate: false,
-      rawWeek: 16,
-      week: defaultWeek,
-      day: 1,
-      isClamped: defaultWeek !== 16,
-    };
-  }
-
-  const dueUtc = Date.UTC(parsed.year, parsed.month - 1, parsed.day);
-  const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-  const daysRemaining = Math.round((dueUtc - todayUtc) / MS_PER_DAY);
-  const gestationalDays = FULL_TERM_DAYS - daysRemaining;
-  const rawWeek = Math.floor(gestationalDays / 7);
-  const clampedWeek = clamp(rawWeek, minWeek, maxWeek);
-  const day = clamp(getMondayToSundayDay(now), 1, 7);
-
-  return {
-    hasDueDate: true,
-    rawWeek,
-    week: clampedWeek,
-    day,
-    isClamped: rawWeek !== clampedWeek,
-  };
-}
-
-function loadDueDate() {
-  try {
-    if (typeof window === 'undefined' || !window.localStorage) return '';
-    const raw = window.localStorage.getItem(STORAGE_KEYS.DUE_DATE);
-    return parseIsoDate(raw) ? raw.trim() : '';
-  } catch {
-    return '';
-  }
-}
-
-function saveDueDate(value) {
-  try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
-    if (value) {
-      window.localStorage.setItem(STORAGE_KEYS.DUE_DATE, value);
-    } else {
-      window.localStorage.removeItem(STORAGE_KEYS.DUE_DATE);
-    }
-  } catch {
-    // Ignore storage quota or privacy-mode errors
-  }
-}
-
-function loadDueOwner() {
-  try {
-    if (typeof window === 'undefined' || !window.localStorage) return '';
-    return window.localStorage.getItem(STORAGE_KEYS.DUE_OWNER) || '';
-  } catch {
-    return '';
-  }
-}
-
-function saveDueOwner(userId) {
-  try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
-    if (typeof userId === 'string' && userId) {
-      window.localStorage.setItem(STORAGE_KEYS.DUE_OWNER, userId);
-    } else {
-      window.localStorage.removeItem(STORAGE_KEYS.DUE_OWNER);
-    }
-  } catch {
-    // Ignore storage quota or privacy-mode errors
-  }
-}
-
-function loadDueUnconfirmed() {
-  try {
-    if (typeof window === 'undefined' || !window.localStorage) return false;
-    return window.localStorage.getItem(STORAGE_KEYS.DUE_UNCONFIRMED) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function saveDueUnconfirmed(value) {
-  try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
-    if (value) {
-      window.localStorage.setItem(STORAGE_KEYS.DUE_UNCONFIRMED, '1');
-    } else {
-      window.localStorage.removeItem(STORAGE_KEYS.DUE_UNCONFIRMED);
-    }
-  } catch {
-    // Ignore storage quota or privacy-mode errors
-  }
 }
 
 function loadReadStories() {
